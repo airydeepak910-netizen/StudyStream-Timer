@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StudyStream Timer — Live Camera Test</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      background: #0b0e14;
+      color: #f3f5f8;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      padding: 24px;
+    }
+    .status {
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      background: #1f2430;
+      border: 1px solid #30384a;
+      color: #fbbf24;
+    }
+    .status.ok {
+      background: rgba(52, 211, 153, 0.14);
+      border-color: rgba(52, 211, 153, 0.45);
+      color: #6ee7b7;
+    }
+    .tile {
+      position: relative;
+      width: min(800px, 94vw);
+      aspect-ratio: 16 / 9;
+      background: #000;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 3px solid #3b82f6;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+    }
+    video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .ss-pin {
+      position: absolute;
+      top: 12px;
+      left: 14px;
+      background: rgba(30, 34, 42, 0.72);
+      backdrop-filter: blur(6px);
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #fff;
+      pointer-events: none;
+    }
+    .ss-name {
+      position: absolute;
+      bottom: 12px;
+      left: 14px;
+      background: rgba(30, 34, 42, 0.72);
+      backdrop-filter: blur(6px);
+      padding: 6px 12px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #fff;
+      pointer-events: none;
+    }
+    .actions {
+      display: flex;
+      gap: 10px;
+    }
+    button {
+      border: none;
+      border-radius: 9px;
+      padding: 10px 18px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      background: #4f8cff;
+      color: #fff;
+    }
+    button:hover { background: #3b7bff; }
+    button.secondary { background: #232a37; color: #e5e7eb; }
+    button.secondary:hover { background: #2f3849; }
+    .hint {
+      font-size: 12.5px;
+      color: #8b95a7;
+      text-align: center;
+      max-width: 620px;
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <div class="status" id="hookStatus">Checking extension…</div>
+
+  <div class="tile">
+    <video id="cam" autoplay playsinline muted></video>
+    <div class="ss-pin">📌 83</div>
+    <div class="ss-name">You · StudyStream Preview</div>
+  </div>
+
+  <div class="actions">
+    <button id="startBtn">Start Camera</button>
+    <button id="stopBtn" class="secondary">Stop Camera</button>
+  </div>
+
+  <p class="hint">
+    1. In the <b>chrome://extensions</b> tab, enable <b>Developer mode</b> and drag the <b>extension</b> folder onto the page (or click <b>Reload</b>).<br />
+    2. Refresh this tab, click <b>Start Camera</b>, and open the <b>StudyStream Timer</b> toolbar popup to test Pomodoro presets (50/10/30), Cycles (1/8..8/8), and <b>Photo Only (No Video)</b> mode live!
+  </p>
+
+  <script>
+    const statusEl = document.getElementById('hookStatus');
+    const videoEl = document.getElementById('cam');
+    let currentStream = null;
+
+    function checkHook() {
+      if (window.__SST_HOOK_INSTALLED__) {
+        const ver = window.__SST_HOOK_VERSION__ ? ` (v${window.__SST_HOOK_VERSION__})` : ' (old v1.0 — click Reload ↻ in chrome://extensions, then refresh!)';
+        statusEl.textContent = `Extension active${ver} — click "Start Camera"`;
+        statusEl.classList.add('ok');
+      } else {
+        statusEl.textContent = 'Extension not loaded yet — load it in chrome://extensions, then refresh this page';
+        statusEl.classList.remove('ok');
+      }
+    }
+    checkHook();
+
+    document.getElementById('startBtn').addEventListener('click', async () => {
+      try {
+        if (currentStream) {
+          currentStream.getTracks().forEach((t) => t.stop());
+        }
+        currentStream = await navigator.mediaDevices.getUserMedia({
+          video: { width: { ideal: 1280 }, height: { ideal: 720 } },
+          audio: false
+        });
+        videoEl.srcObject = currentStream;
+      } catch (err) {
+        alert('Camera error: ' + err.message);
+      }
+    });
+
+    document.getElementById('stopBtn').addEventListener('click', () => {
+      if (currentStream) {
+        currentStream.getTracks().forEach((t) => t.stop());
+        currentStream = null;
+        videoEl.srcObject = null;
+      }
+    });
+  </script>
+</body>
+</html>

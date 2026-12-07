@@ -1,0 +1,117 @@
+{
+  "manifest_version": 3,
+  "name": "StudyStream Timer",
+  "version": "1.5.0",
+  "description": "Ultra-lightweight stopwatch, Pomodoro, and countdown timer overlay for your StudyStream webcam or photo-only background.",
+  "icons": {
+    "16": "images/icon-16.png",
+    "32": "images/icon-32.png",
+    "48": "images/icon-48.png",
+    "128": "images/icon-128.png",
+    "256": "images/icon-256.png",
+    "512": "images/icon-512.png"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "StudyStream Timer",
+    "default_icon": {
+      "16": "images/toolbar-icon-16.png",
+      "32": "images/toolbar-icon-32.png",
+      "48": "images/toolbar-icon-48.png"
+    }
+  },
+  "permissions": [
+    "storage",
+    "activeTab",
+    "scripting",
+    "alarms",
+    "notifications",
+    "offscreen"
+  ],
+  "commands": {
+    "toggle-timer": {
+      "suggested_key": {
+        "default": "Alt+Shift+S"
+      },
+      "description": "Start or pause timer"
+    },
+    "reset-timer": {
+      "suggested_key": {
+        "default": "Alt+Shift+R"
+      },
+      "description": "Reset timer (Undo in popup)"
+    },
+    "toggle-overlay": {
+      "suggested_key": {
+        "default": "Alt+Shift+H"
+      },
+      "description": "Show or hide camera overlay"
+    }
+  },
+  "host_permissions": [
+    "https://*.studystream.live/*",
+    "https://studystream.live/*",
+    "https://*.studystream.com/*",
+    "https://*.studystream.app/*",
+    "https://*.daily.co/*",
+    "https://*.zoom.us/*",
+    "https://*.livekit.cloud/*",
+    "https://*.100ms.live/*",
+    "https://*.whereby.com/*",
+    "http://localhost/*",
+    "http://127.0.0.1/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://*.studystream.live/*",
+        "https://studystream.live/*",
+        "https://*.studystream.com/*",
+        "https://*.studystream.app/*",
+        "https://*.daily.co/*",
+        "https://*.zoom.us/*",
+        "https://*.livekit.cloud/*",
+        "https://*.100ms.live/*",
+        "https://*.whereby.com/*",
+        "http://localhost/*",
+        "http://127.0.0.1/*"
+      ],
+      "js": [
+        "shared/core.js",
+        "shared/render.js",
+        "page_hook.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": true,
+      "match_about_blank": true,
+      "match_origin_as_fallback": true,
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "https://*.studystream.live/*",
+        "https://studystream.live/*",
+        "https://*.studystream.com/*",
+        "https://*.studystream.app/*",
+        "https://*.daily.co/*",
+        "https://*.zoom.us/*",
+        "https://*.livekit.cloud/*",
+        "https://*.100ms.live/*",
+        "https://*.whereby.com/*",
+        "http://localhost/*",
+        "http://127.0.0.1/*"
+      ],
+      "js": [
+        "content_bridge.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": true,
+      "match_about_blank": true,
+      "match_origin_as_fallback": true,
+      "world": "ISOLATED"
+    }
+  ]
+}

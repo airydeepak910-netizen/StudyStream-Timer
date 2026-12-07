@@ -1,0 +1,5 @@
+.DS_Store
+node_modules/
+extension/_metadata/
+menubar/StudyStream MenuBar.app/
+*.log

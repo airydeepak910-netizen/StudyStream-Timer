@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Photo Background — StudyStream Timer</title>
+  <style>
+    :root {
+      --bg: #0c0f15;
+      --surface: #151923;
+      --surface-2: #1c2230;
+      --border: rgba(255, 255, 255, 0.09);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --text: #f3f6fc;
+      --muted: #8b96ab;
+      --accent: #4f8cff;
+      --accent-hover: #3b7bff;
+      --break: #34d399;
+      --danger: #f87171;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+      font-size: 13px;
+      padding: 16px;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      -webkit-font-smoothing: antialiased;
+    }
+    .head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .head h1 {
+      font-size: 15px;
+      font-weight: 700;
+    }
+    .head p {
+      font-size: 11.5px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .dropzone {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      border-radius: 10px;
+      border: 1.5px dashed var(--border-strong);
+      background: var(--surface);
+      overflow: hidden;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .dropzone:hover,
+    .dropzone.dragover {
+      border-color: var(--accent);
+      background: #171f31;
+    }
+    .dropzone canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .drop-hint {
+      position: relative;
+      z-index: 2;
+      padding: 8px 14px;
+      border-radius: 8px;
+      background: rgba(12, 15, 21, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      text-align: center;
+      pointer-events: none;
+    }
+    .drop-hint strong {
+      display: block;
+      font-size: 12.5px;
+      margin-bottom: 2px;
+    }
+    .drop-hint span {
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .dropzone.has-photo .drop-hint {
+      opacity: 0;
+      transition: opacity 0.15s;
+    }
+    .dropzone.has-photo:hover .drop-hint,
+    .dropzone.dragover .drop-hint {
+      opacity: 1;
+    }
+    .meta-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+    .check-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--text);
+      cursor: pointer;
+    }
+    .check-label input { accent-color: var(--accent); cursor: pointer; }
+    .status {
+      min-height: 16px;
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+    .status.ok { color: var(--break); }
+    .status.err { color: var(--danger); }
+    .actions {
+      display: flex;
+      gap: 8px;
+      margin-top: auto;
+    }
+    .btn {
+      border: none;
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: background 0.15s;
+    }
+    .btn-primary {
+      flex: 1;
+      background: var(--accent);
+      color: #fff;
+    }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-secondary {
+      background: var(--surface-2);
+      border: 1px solid var(--border-strong);
+      color: var(--text);
+    }
+    .btn-secondary:hover { background: #262f42; }
+    .btn-danger {
+      background: transparent;
+      border: 1px solid rgba(248, 113, 113, 0.35);
+      color: var(--danger);
+    }
+    .btn-danger:hover { background: rgba(248, 113, 113, 0.12); }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="head">
+    <div>
+      <h1>Photo Background (No Video)</h1>
+      <p>Streams this photo + your timer on StudyStream without opening your webcam.</p>
+    </div>
+  </div>
+
+  <div class="dropzone" id="dropzone" role="button" tabindex="0" title="Click, drop, or paste an image">
+    <canvas id="previewCanvas" width="768" height="432"></canvas>
+    <div class="drop-hint">
+      <strong>Click to choose photo</strong>
+      <span>or drag &amp; drop / paste (Cmd+V)</span>
+    </div>
+    <input type="file" id="fileInput" accept="image/*" hidden />
+  </div>
+
+  <div class="meta-row">
+    <span id="photoName">No custom photo selected</span>
+    <label class="check-label" title="Slightly darken photo so timer text stays crisp">
+      <input type="checkbox" id="dimCheck" />
+      Dim photo
+    </label>
+  </div>
+
+  <div class="status" id="statusMsg"></div>
+
+  <div class="actions">
+    <button type="button" class="btn btn-primary" id="chooseBtn">Choose Photo…</button>
+    <button type="button" class="btn btn-danger hidden" id="removeBtn">Remove</button>
+    <button type="button" class="btn btn-secondary" id="doneBtn">Done</button>
+  </div>
+
+  <script src="shared/core.js"></script>
+  <script src="shared/render.js"></script>
+  <script src="photo_picker.js"></script>
+</body>
+</html>

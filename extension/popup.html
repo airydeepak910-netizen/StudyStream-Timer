@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StudyStream Timer</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="app">
+    <!-- Header -->
+    <header class="header">
+      <div class="brand">
+        <span class="status-dot" id="cameraDot" title="Waiting for StudyStream camera"></span>
+        <div class="brand-text">
+          <h1>StudyStream Timer</h1>
+          <div class="substatus" id="cameraStatus">Open StudyStream to hook camera</div>
+        </div>
+      </div>
+      <label class="switch" title="Show or hide timer on camera (Alt+Shift+H)">
+        <input type="checkbox" id="overlayEnabled" checked aria-label="Show timer on camera" />
+        <span class="slider"></span>
+      </label>
+    </header>
+
+    <div class="update-banner hidden" id="updateBanner">
+      <span>Update ready — click Reload, then refresh your StudyStream tab.</span>
+      <button type="button" class="btn btn-sm btn-warn" id="reloadExtBtn">Reload</button>
+    </div>
+
+    <!-- Mode Switcher -->
+    <div class="segmented mode-switch mode-switch-3" role="tablist" aria-label="Timer mode">
+      <button type="button" class="seg-btn active" id="modeStopwatch" data-mode="stopwatch" role="tab" aria-selected="true">Stopwatch</button>
+      <button type="button" class="seg-btn" id="modePomodoro" data-mode="pomodoro" role="tab" aria-selected="false">Pomodoro</button>
+      <button type="button" class="seg-btn" id="modeCountdown" data-mode="countdown" role="tab" aria-selected="false">Countdown</button>
+    </div>
+
+    <!-- Hero Timer Card -->
+    <section class="card hero-card" id="heroCard">
+      <div class="hero-top">
+        <span class="badge" id="phaseBadge">TODAY</span>
+        <div class="hero-actions">
+          <button type="button" class="fmt-pill" id="secToggleBtn" title="Switch between H:M:S and H:M only">H:M:S</button>
+          <button type="button" class="link-btn icon-link" id="editTimeBtn" title="Set custom time (or double-click timer)">
+            <svg width="11" height="11" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path d="M11.7 2.3a1.5 1.5 0 0 1 2.1 2.1L5.9 12.3l-3.1.8.8-3.1 8.1-7.7Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+            </svg>
+            Edit
+          </button>
+        </div>
+      </div>
+
+      <div class="readout" id="timerReadout" title="Double-click to edit time">0:00:00</div>
+
+      <!-- Compact Pomodoro Cycle Progress Dots -->
+      <div class="cycle-dots hidden" id="cycleDots" aria-label="Pomodoro cycle progress"></div>
+
+      <form class="edit-row hidden" id="editForm">
+        <input
+          type="text"
+          id="editInput"
+          placeholder="H:MM:SS or mins (e.g. 1:30:00)"
+          autocomplete="off"
+          spellcheck="false"
+        />
+        <button type="submit" class="btn btn-primary btn-sm">Set</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="editCancelBtn" aria-label="Cancel">✕</button>
+      </form>
+
+      <!-- Daily Goal Mini Progress -->
+      <div class="goal-strip" id="goalStrip">
+        <div class="goal-track">
+          <div class="goal-fill" id="goalFill"></div>
+        </div>
+        <div class="goal-meta">
+          <span id="goalText">Today 0m / 8h</span>
+          <span class="goal-pct" id="goalPct">0%</span>
+        </div>
+      </div>
+
+      <!-- Primary Controls -->
+      <div class="controls" id="timerControls">
+        <button type="button" class="btn btn-primary btn-main" id="startPauseBtn" title="Start / Pause (Space or Alt+Shift+S)">
+          <svg class="ctrl-icon" id="startIcon" width="13" height="13" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+            <path d="M4.2 2.7a.8.8 0 0 1 1.2-.68l8.2 5.3a.8.8 0 0 1 0 1.36l-8.2 5.3A.8.8 0 0 1 4.2 13.3V2.7Z"/>
+          </svg>
+          <svg class="ctrl-icon hidden" id="pauseIcon" width="13" height="13" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+            <rect x="3.5" y="2.5" width="3.5" height="11" rx="1"/>
+            <rect x="9" y="2.5" width="3.5" height="11" rx="1"/>
+          </svg>
+          <span id="startPauseLabel">Start</span>
+        </button>
+        <button type="button" class="btn btn-icon" id="restartBtn" title="Restart immediately" aria-label="Restart">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M3 8a5 5 0 1 1 1.4 3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+            <path d="M3 4.5V8h3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+        <button type="button" class="btn btn-icon" id="resetBtn" title="Reset and pause (Alt+Shift+R · Undo available)" aria-label="Reset">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <rect x="3.5" y="3.5" width="9" height="9" rx="1.8" stroke="currentColor" stroke-width="1.6"/>
+          </svg>
+        </button>
+        <button type="button" class="btn btn-icon hidden" id="skipPhaseBtn" title="Skip to next phase" aria-label="Skip phase">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+            <path d="M2.8 3.3a.7.7 0 0 1 1.1-.58l5.6 4.7a.7.7 0 0 1 0 1.16l-5.6 4.7a.7.7 0 0 1-1.1-.58V3.3Z"/>
+            <rect x="11.2" y="3" width="2" height="10" rx="0.8"/>
+          </svg>
+        </button>
+      </div>
+      <div class="date-live-bar hidden" id="cdDateLiveBar">
+        <span class="date-live-dot" aria-hidden="true"></span>
+        <span id="cdDateLiveText">Live countdown</span>
+      </div>
+    </section>
+
+    <!-- Bottom 3-Tab Navigation -->
+    <nav class="tab-bar" role="tablist" aria-label="Workspace tabs">
+      <button type="button" class="tab-btn active" data-tab="timer" role="tab" aria-selected="true">
+        <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <circle cx="8" cy="9" r="5.2" stroke="currentColor" stroke-width="1.5"/>
+          <path d="M8 6.2V9l2 1.2M6 2h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        Timer
+      </button>
+      <button type="button" class="tab-btn" data-tab="overlay" role="tab" aria-selected="false">
+        <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <rect x="2" y="3" width="12" height="10" rx="2" stroke="currentColor" stroke-width="1.5"/>
+          <rect x="4.2" y="5.2" width="4.2" height="2.4" rx="0.8" fill="currentColor"/>
+        </svg>
+        Overlay
+      </button>
+      <button type="button" class="tab-btn" data-tab="stats" role="tab" aria-selected="false">
+        <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <path d="M3 13V8.5M8 13V4M13 13V6.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+        </svg>
+        Stats
+      </button>
+    </nav>
+
+    <!-- TAB 1: TIMER -->
+    <section class="tab-panel" id="panel-timer" role="tabpanel">
+      <div class="card stack-card">
+        <!-- Stopwatch-only -->
+        <div class="sw-block" id="swBar">
+          <div class="setting-row">
+            <label class="check-label">
+              <input type="checkbox" id="sessionEnabled" checked />
+              Session
+            </label>
+            <div class="stepper">
+              <button type="button" class="step-btn" id="sessionDecBtn" title="Decrease session" aria-label="Decrease session">−</button>
+              <input type="number" id="sessionCurrentInput" min="0" max="99" value="1" aria-label="Current session" />
+              <span class="slash">/</span>
+              <input type="number" id="sessionTargetInput" min="1" max="99" value="8" aria-label="Target sessions" />
+              <button type="button" class="step-btn" id="sessionIncBtn" title="Increase session" aria-label="Increase session">+</button>
+            </div>
+          </div>
+          <div class="divider-block">
+            <label class="check-label">
+              <input type="checkbox" id="autoResetDaily" checked />
+              Auto-reset stopwatch on new day
+            </label>
+          </div>
+        </div>
+
+        <!-- Pomodoro-only -->
+        <div class="pomo-block hidden" id="pomoBar">
+          <div class="preset-grid" aria-label="Pomodoro presets (Focus / Short Break / Long Break)">
+            <button type="button" class="chip" data-focus="25" data-break="5" data-long="15" title="25m focus · 5m break · 15m long break">25 / 5 / 15</button>
+            <button type="button" class="chip" data-focus="30" data-break="5" data-long="15" title="30m focus · 5m break · 15m long break">30 / 5 / 15</button>
+            <button type="button" class="chip" data-focus="45" data-break="15" data-long="30" title="45m focus · 15m break · 30m long break">45 / 15 / 30</button>
+            <button type="button" class="chip" data-focus="50" data-break="10" data-long="30" title="50m focus · 10m break · 30m long break">50 / 10 / 30</button>
+            <button type="button" class="chip" data-focus="60" data-break="10" data-long="30" title="60m focus · 10m break · 30m long break">60 / 10 / 30</button>
+            <button type="button" class="chip" data-focus="90" data-break="15" data-long="30" title="90m focus · 15m break · 30m long break">90 / 15 / 30</button>
+          </div>
+          <div class="pomo-grid">
+            <label class="mini-field">
+              <span>Focus (m)</span>
+              <input type="number" id="focusMinInput" min="1" max="360" value="50" />
+            </label>
+            <label class="mini-field">
+              <span>Break (m)</span>
+              <input type="number" id="breakMinInput" min="1" max="120" value="10" />
+            </label>
+            <label class="mini-field">
+              <span>Long (m)</span>
+              <input type="number" id="longBreakMinInput" min="1" max="180" value="15" />
+            </label>
+            <label class="mini-field" title="Long break after every N focus sessions (0 = off)">
+              <span>Every N</span>
+              <input type="number" id="longBreakEveryInput" min="0" max="12" value="4" />
+            </label>
+          </div>
+
+          <!-- Pomodoro Cycle Counter (1/8, 2/8, 3/8...) -->
+          <div class="divider-block cycle-block">
+            <div class="setting-row">
+              <label class="check-label" title="Track &amp; display Pomodoro cycle count (e.g. 1/8, 2/8, 3/8)">
+                <input type="checkbox" id="pomoSessionEnabled" checked />
+                Cycles
+              </label>
+              <div class="stepper">
+                <button type="button" class="step-btn" id="pomoSessionDecBtn" title="Previous session" aria-label="Decrease cycle">−</button>
+                <input type="number" id="pomoSessionCurrentInput" min="1" max="99" value="1" aria-label="Current cycle" />
+                <span class="slash">/</span>
+                <input type="number" id="pomoSessionTargetInput" min="1" max="99" value="8" aria-label="Total cycles" />
+                <button type="button" class="step-btn" id="pomoSessionIncBtn" title="Next session" aria-label="Increase cycle">+</button>
+                <button type="button" class="step-btn step-reset" id="pomoCycleResetBtn" title="Reset back to session 1" aria-label="Reset cycles">↺</button>
+              </div>
+            </div>
+            <div class="cycle-quick-row">
+              <span class="cycle-quick-label">Total</span>
+              <div class="cycle-chips">
+                <button type="button" class="cycle-chip" data-cycles="4">4</button>
+                <button type="button" class="cycle-chip" data-cycles="6">6</button>
+                <button type="button" class="cycle-chip" data-cycles="8">8</button>
+                <button type="button" class="cycle-chip" data-cycles="10">10</button>
+                <button type="button" class="cycle-chip" data-cycles="12">12</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="mini-toggles">
+            <label class="check-label"><input type="checkbox" id="pomoAutoCycle" checked /> Auto-cycle</label>
+            <label class="check-label"><input type="checkbox" id="pomoShowPhase" checked /> Phase label</label>
+            <label class="check-label"><input type="checkbox" id="pomoShowToday" /> Show today</label>
+          </div>
+        </div>
+
+        <!-- Countdown-only -->
+        <div class="cd-block hidden" id="cdBar">
+          <div class="setting-row">
+            <span class="bg-label">Countdown Type</span>
+            <div class="mini-seg" role="group" aria-label="Countdown type">
+              <button type="button" class="mini-seg-btn active" id="cdKindDuration" data-cd-kind="duration">Timer</button>
+              <button type="button" class="mini-seg-btn" id="cdKindDate" data-cd-kind="date">Target Date</button>
+            </div>
+          </div>
+
+          <div class="cd-subpanel" id="cdDurationPanel">
+            <div class="cd-preset-row" aria-label="Countdown duration presets">
+              <button type="button" class="chip cd-chip" data-cd-min="15">15m</button>
+              <button type="button" class="chip cd-chip" data-cd-min="30">30m</button>
+              <button type="button" class="chip cd-chip" data-cd-min="45">45m</button>
+              <button type="button" class="chip cd-chip" data-cd-min="60">1h</button>
+              <button type="button" class="chip cd-chip" data-cd-min="120">2h</button>
+              <button type="button" class="chip cd-chip" data-cd-min="180">3h</button>
+            </div>
+            <div class="cd-hms-grid">
+              <label class="mini-field">
+                <span>Hours</span>
+                <input type="number" id="cdHoursInput" min="0" max="99" value="0" />
+              </label>
+              <label class="mini-field">
+                <span>Mins</span>
+                <input type="number" id="cdMinsInput" min="0" max="59" value="30" />
+              </label>
+              <label class="mini-field">
+                <span>Secs</span>
+                <input type="number" id="cdSecsInput" min="0" max="59" value="0" />
+              </label>
+            </div>
+          </div>
+
+          <div class="cd-subpanel hidden" id="cdDatePanel">
+            <div class="cd-date-chips" aria-label="Quick target date presets">
+              <button type="button" class="chip cd-date-chip" data-cd-days="1">+1d</button>
+              <button type="button" class="chip cd-date-chip" data-cd-days="7">+7d</button>
+              <button type="button" class="chip cd-date-chip" data-cd-days="14">+14d</button>
+              <button type="button" class="chip cd-date-chip" data-cd-days="30">+30d</button>
+            </div>
+            <input type="datetime-local" id="cdTargetInput" class="cd-text-input" aria-label="Target date and time" />
+          </div>
+
+          <input
+            type="text"
+            id="cdTitleInput"
+            class="cd-text-input"
+            maxlength="32"
+            placeholder="Label on cam (optional, e.g. Mock Test / Exams in)"
+            autocomplete="off"
+          />
+
+          <div class="mini-toggles">
+            <label class="check-label"><input type="checkbox" id="cdShowLabel" checked /> Label</label>
+            <label class="check-label"><input type="checkbox" id="cdShowToday" /> Show today</label>
+            <label class="check-label" id="cdCountGoalWrap" title="Count elapsed countdown focus time toward Today's goal"><input type="checkbox" id="cdCountToGoal" checked /> Count to goal</label>
+          </div>
+        </div>
+
+        <!-- Daily Goal -->
+        <div class="divider-block setting-row">
+          <label class="check-label">
+            <input type="checkbox" id="goalEnabled" checked />
+            Daily goal
+          </label>
+          <div class="goal-controls">
+            <div class="stepper">
+              <button type="button" class="step-btn" id="goalDecBtn" title="Decrease goal by 30m" aria-label="Decrease goal">−</button>
+              <span class="goal-val" id="goalHoursLabel">8h</span>
+              <button type="button" class="step-btn" id="goalIncBtn" title="Increase goal by 30m" aria-label="Increase goal">+</button>
+            </div>
+            <label class="check-label compact-check" title="Show progress bar below timer on webcam">
+              <input type="checkbox" id="goalOnOverlay" />
+              On cam
+            </label>
+          </div>
+        </div>
+
+        <!-- Alerts & Shortcuts -->
+        <div class="divider-block setting-row footer-row">
+          <div class="mini-toggles">
+            <label class="check-label" title="Desktop notification when Pomodoro or Countdown finishes">
+              <input type="checkbox" id="notifyEnabled" checked />
+              Notify
+            </label>
+            <label class="check-label" title="Soft 2-tone chime when timer finishes">
+              <input type="checkbox" id="notifySound" checked />
+              Chime
+            </label>
+            <button type="button" class="icon-mini" id="testChimeBtn" title="Test notification &amp; chime sound" aria-label="Test alert and chime">
+              <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path d="M2.5 6h2.6l3.4-2.8v9.6L5.1 10H2.5V6Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
+                <path d="M11 5.6a3.5 3.5 0 0 1 0 4.8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+              </svg>
+            </button>
+          </div>
+          <div class="footer-right">
+            <span class="menubar-pill" id="menuBarPill" title="Checking macOS Menu Bar companion app…">
+              <span class="menubar-dot" aria-hidden="true"></span>
+              <span id="menuBarLabel">Bar</span>
+            </span>
+            <button type="button" class="link-btn" id="shortcutsBtn" title="Alt+Shift+S: Start/Pause · Alt+Shift+R: Reset · Alt+Shift+H: Hide overlay">
+              Shortcuts ↗
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: OVERLAY -->
+    <section class="tab-panel hidden" id="panel-overlay" role="tabpanel">
+      <div class="card overlay-card">
+        <!-- Live Drag Preview + Corner Snaps -->
+        <div class="preview-layout">
+          <div class="preview-stage" id="previewStage" title="Drag to move timer (drop an image for Photo mode)">
+            <div class="cam-silhouette" id="camSilhouette" aria-hidden="true">
+              <div class="cam-head"></div>
+              <div class="cam-body"></div>
+            </div>
+            <div class="safe-pill safe-pin" aria-hidden="true">Pin UI</div>
+            <div class="safe-pill safe-name" aria-hidden="true">Name badge</div>
+            <canvas id="previewCanvas" width="212" height="119"></canvas>
+            <div class="preview-hidden-msg hidden" id="previewHiddenMsg">Overlay hidden</div>
+          </div>
+          <div class="snap-col">
+            <div class="snap-grid">
+              <button type="button" class="corner-btn" data-x="0.17" data-y="0.24" title="Top-Left">TL</button>
+              <button type="button" class="corner-btn" data-x="0.83" data-y="0.24" title="Top-Right">TR</button>
+              <button type="button" class="corner-btn" data-x="0.17" data-y="0.76" title="Bottom-Left">BL</button>
+              <button type="button" class="corner-btn" data-x="0.83" data-y="0.82" title="Bottom-Right">BR</button>
+            </div>
+            <button type="button" class="corner-btn corner-wide" data-x="0.5" data-y="0.5" title="Center">Center</button>
+            <span class="drag-hint">Drag timer</span>
+          </div>
+        </div>
+
+        <!-- Background Source (Live Camera vs Photo Only / No Video) -->
+        <div class="divider-block bg-source-block">
+          <div class="setting-row bg-head-row">
+            <span class="bg-label" title="Stream live webcam video or a static photo background without opening your camera">Background</span>
+            <div class="mini-seg" role="group" aria-label="Video feed source">
+              <button type="button" class="mini-seg-btn active" id="srcModeCamera" data-source="camera" title="Overlay timer on your live webcam">Live Cam</button>
+              <button type="button" class="mini-seg-btn" id="srcModePhoto" data-source="photo" title="No webcam video — stream a static photo + timer">Photo Only</button>
+            </div>
+          </div>
+          <div class="photo-bar hidden" id="photoOptions">
+            <div class="bg-swatches" role="group" aria-label="Photo background style">
+              <button type="button" class="bg-swatch" data-bg="midnight" title="Midnight dark theme" style="background:linear-gradient(135deg,#0d152b,#253463)"></button>
+              <button type="button" class="bg-swatch" data-bg="warm" title="Warm desk glow" style="background:linear-gradient(135deg,#24170f,#8a5328)"></button>
+              <button type="button" class="bg-swatch" data-bg="forest" title="Calm dark forest" style="background:linear-gradient(135deg,#0c211b,#1e6450)"></button>
+              <button type="button" class="bg-swatch" data-bg="sunset" title="Twilight dusk" style="background:linear-gradient(135deg,#211234,#9d4467)"></button>
+              <div class="custom-bg-wrap hidden" id="customBgWrap">
+                <button type="button" class="bg-swatch bg-swatch-photo" id="bgCustomSwatch" data-bg="custom" title="Your uploaded photo"></button>
+                <button type="button" class="bg-remove-btn" id="clearPhotoBtn" title="Remove uploaded photo" aria-label="Remove uploaded photo">✕</button>
+              </div>
+            </div>
+            <div class="photo-actions">
+              <button type="button" class="photo-upload-btn" id="uploadPhotoBtn" title="Choose a custom photo background (or drag/paste an image)">
+                <svg width="11" height="11" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <rect x="2" y="3" width="12" height="10" rx="1.8" stroke="currentColor" stroke-width="1.5"/>
+                  <circle cx="5.8" cy="6.4" r="1.2" fill="currentColor"/>
+                  <path d="M3.2 11.4 6.8 8l2.5 2.4 1.7-1.6 2.2 2.6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <span id="uploadPhotoLabel">Upload</span>
+              </button>
+              <input type="file" id="bgPhotoFileInput" accept="image/*" hidden />
+              <label class="check-label compact-check" title="Darken background slightly so timer text stands out">
+                <input type="checkbox" id="bgDimCheck" />
+                Dim
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- One-Click Themes -->
+        <div class="divider-block">
+          <div class="sub-head">
+            <span>Themes</span>
+            <span class="muted-note" id="activeThemeNote">Classic</span>
+          </div>
+          <div class="theme-grid" id="themeGrid">
+            <button type="button" class="theme-chip" data-theme="classic"><span class="t-dot" style="background:#FFFFFF"></span>Classic</button>
+            <button type="button" class="theme-chip" data-theme="minimal"><span class="t-dot" style="background:#CBD5E1"></span>Minimal</button>
+            <button type="button" class="theme-chip" data-theme="neon"><span class="t-dot" style="background:#7DD3FC"></span>Neon</button>
+            <button type="button" class="theme-chip" data-theme="academia"><span class="t-dot" style="background:#FDE68A"></span>Academia</button>
+            <button type="button" class="theme-chip" data-theme="bold"><span class="t-dot" style="background:#F8FAFC;box-shadow:0 0 0 1.5px #000 inset"></span>Bold</button>
+            <button type="button" class="theme-chip" data-theme="soft"><span class="t-dot" style="background:#FDA4AF"></span>Soft</button>
+          </div>
+        </div>
+
+        <!-- Custom Text -->
+        <div class="divider-block">
+          <div class="sub-head">
+            <span>Custom Text</span>
+            <button type="button" class="link-btn" id="clearTextBtn">Clear</button>
+          </div>
+          <div class="text-grid">
+            <input type="text" id="topTextInput" maxlength="40" placeholder="Above (e.g. Good Morning)" autocomplete="off" />
+            <input type="text" id="bottomTextInput" maxlength="40" placeholder="Below (e.g. Target: 8h)" autocomplete="off" />
+          </div>
+          <div class="preset-row text-presets">
+            <button type="button" class="chip text-chip" data-pos="top" data-text="Good Morning ☀️">Good Morning</button>
+            <button type="button" class="chip text-chip" data-pos="top" data-text="Deep Work">Deep Work</button>
+            <button type="button" class="chip text-chip" data-pos="bottom" data-text="Target: 8 hrs">Target: 8h</button>
+          </div>
+        </div>
+
+        <!-- Collapsible Detailed Appearance -->
+        <details class="adv-details" id="appearanceDetails">
+          <summary>
+            <span>Customize look</span>
+            <span class="summary-meta">Font · Size · Color · Mirror</span>
+          </summary>
+          <div class="adv-body">
+            <div class="row">
+              <label for="fontSelect">Font</label>
+              <select id="fontSelect">
+                <option value="din-condensed">OBS Condensed (DIN)</option>
+                <option value="din-alternate">Modern Stream (DIN Alt)</option>
+                <option value="inter">Clean Bold (Inter)</option>
+                <option value="futura">Geometric (Futura)</option>
+                <option value="avenir">Aesthetic (Avenir)</option>
+                <option value="mono">Digital Mono</option>
+                <option value="serif">Dark Academia (Georgia)</option>
+                <option value="impact">Heavy Block (Impact)</option>
+              </select>
+            </div>
+
+            <div class="row">
+              <label for="styleSelect">Backdrop</label>
+              <select id="styleSelect">
+                <option value="shadow">Drop Shadow</option>
+                <option value="outline">Dark Outline</option>
+                <option value="pill">Frosted Pill</option>
+                <option value="clean">None (Flat)</option>
+              </select>
+            </div>
+
+            <div class="row">
+              <label for="sizeRange">Size <span class="val" id="sizeVal">12%</span></label>
+              <input type="range" id="sizeRange" min="4" max="18" step="0.5" value="12" />
+            </div>
+
+            <div class="row">
+              <label for="opacityRange">Opacity <span class="val" id="opacityVal">96%</span></label>
+              <input type="range" id="opacityRange" min="20" max="100" step="1" value="96" />
+            </div>
+
+            <div class="row">
+              <label>Color</label>
+              <div class="color-group">
+                <button type="button" class="swatch" data-color="#FFFFFF" style="background:#FFFFFF" title="White"></button>
+                <button type="button" class="swatch" data-color="#FDE047" style="background:#FDE047" title="Warm Yellow"></button>
+                <button type="button" class="swatch" data-color="#7EE787" style="background:#7EE787" title="Mint Green"></button>
+                <button type="button" class="swatch" data-color="#7DD3FC" style="background:#7DD3FC" title="Sky Blue"></button>
+                <button type="button" class="swatch" data-color="#FDA4AF" style="background:#FDA4AF" title="Soft Pink"></button>
+                <input type="color" id="colorPicker" value="#FFFFFF" title="Custom color" />
+              </div>
+            </div>
+
+            <div class="mini-toggles adv-toggles">
+              <label class="check-label"><input type="checkbox" id="showSeconds" checked /> Seconds</label>
+              <label class="check-label" title="Horizontally flip your raw webcam video"><input type="checkbox" id="mirrorCamera" /> Mirror cam</label>
+              <label class="check-label" title="Pre-flip timer so it reads normally when StudyStream mirrors your video (preview shows the final StudyStream look)"><input type="checkbox" id="mirrorText" /> Flip text</label>
+            </div>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <!-- TAB 3: STATS -->
+    <section class="tab-panel hidden" id="panel-stats" role="tabpanel">
+      <div class="kpi-grid">
+        <div class="card kpi-card">
+          <div class="kpi-label">Today</div>
+          <div class="kpi-val" id="statTodayVal">0m</div>
+          <div class="kpi-sub" id="statTodaySub">0% of 8h</div>
+        </div>
+        <div class="card kpi-card">
+          <div class="kpi-label">Streak</div>
+          <div class="kpi-val" id="statStreakVal">0d</div>
+          <div class="kpi-sub">goal days</div>
+        </div>
+        <div class="card kpi-card">
+          <div class="kpi-label">7-Day Avg</div>
+          <div class="kpi-val" id="statAvgVal">0m</div>
+          <div class="kpi-sub">per day</div>
+        </div>
+      </div>
+
+      <div class="card chart-card">
+        <div class="sub-head">
+          <span>Last 7 Days</span>
+          <span class="muted-note" id="chartGoalNote">Goal: 8h</span>
+        </div>
+        <div class="chart-wrap">
+          <div class="chart-goal-line" id="chartGoalLine" aria-hidden="true"></div>
+          <div class="chart-bars" id="chartBars"></div>
+        </div>
+        <div class="divider-block setting-row stats-footer">
+          <span class="muted-note" id="statWeekTotal">Week total: 0m</span>
+          <button type="button" class="link-btn danger-link" id="clearHistoryBtn">Clear history</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Floating Undo Toast -->
+  <div class="undo-toast hidden" id="undoToast" role="status" aria-live="polite">
+    <span id="undoToastMsg">Timer reset</span>
+    <div class="undo-actions">
+      <button type="button" class="btn btn-sm btn-undo" id="undoBtn">Undo</button>
+      <button type="button" class="toast-close" id="undoCloseBtn" aria-label="Dismiss">✕</button>
+    </div>
+  </div>
+
+  <script src="shared/core.js"></script>
+  <script src="shared/render.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>
